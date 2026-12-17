@@ -13,7 +13,7 @@
     <RepositoryUrl>https://github.com/3ds-cpe-emed/ws3dx-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <AssemblyName>ws3dx.shared</AssemblyName>
-    <Version>427.0.5</Version>
+    <Version>429.0.0</Version>
     <PackageTags>3DEXPERIENCE</PackageTags>
     <PackageReleaseNotes>fix: added FlexStringCollectionDeserializer to handle inconsistency returns of the enabledCriteria property of IConfiguredDetail and IConfiguredBasics.</PackageReleaseNotes>
   </PropertyGroup>
