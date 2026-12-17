@@ -1,5 +1,4 @@
-//------------------------------------------------------------------------------------------------------------------------------------
-// Copyright 2022 Dassault Systèmes - CPE EMED
+// Copyright 2022-2026 Dassault Systèmes - CPE EMED
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
 // files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify,
@@ -8,7 +7,7 @@
 //
 // The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 //
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
 // OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
 // BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -23,7 +22,6 @@ using ws3dx.core.exception;
 using ws3dx.dseng.core.service;
 using ws3dx.dseng.data;
 using ws3dx.dseng.data.impl;
-using ws3dx.shared.data;
 using ws3dx.shared.data.impl;
 using ws3dx.utils.search;
 
@@ -697,21 +695,20 @@ namespace NUnitTestProject
 
             foreach (IEngItemDefaultMask engItem in engItemSearchResult)
             {
-               ILocateEngInstances locateEngInstances = new LocateEngInstances();
+               ILocateEngInstances locateEngInstances = new LocateEngInstances(new EngItemUriIdentitier(engItem.Id, engItemService.EnoviaServiceURL));
 
-               locateEngInstances.ReferencedObjects = new List<ITypedUriIdentifier>() { new EngItemUriIdentitier(engItem.Id, engItemService.EnoviaServiceURL) };
-
-               IList<ILocatedEngInstances> locateResponse = await engItemService.Locate(locateEngInstances);
+               IList<ILocatedEngInstancesPage> locateResponse = await engItemService.Locate(locateEngInstances);
 
                if (locateResponse.Count > 0) //
                {
-                  ILocatedEngInstances locatedEngInstances = locateResponse[0];
+                  ILocatedEngInstancesPage locatedEngInstances = locateResponse[0];
 
                   if (locatedEngInstances.Id == engItem.Id)
                   {
                      IList<ILocatedEngInstance> instances = locateResponse[0].EngInstances;
                   }
                }
+
             }
          }
 
@@ -720,6 +717,8 @@ namespace NUnitTestProject
             string errorMessage = await _ex.GetErrorMessage();
             Assert.Fail(errorMessage);
          }
+
       }
    }
+
 }

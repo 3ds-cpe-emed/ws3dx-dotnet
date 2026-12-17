@@ -29,7 +29,7 @@ namespace NUnitTestProject
          return ServiceFactoryCreate(await Authenticate());
       }
 
-      public EngItemService ServiceFactoryCreate(IPassportAuthentication _passport)
+      public virtual EngItemService ServiceFactoryCreate(IPassportAuthentication _passport)
       {
          return new EngItemService(GetServiceUrl(), _passport)
          {
@@ -38,7 +38,18 @@ namespace NUnitTestProject
          };
       }
 
-        public EngItemService ServiceFactoryCreate(IPassportAuthentication _passport, string _role, string _organizationName, string _collabSpace)
+      public EngItemService GatewayServiceFactoryCreate()
+      {
+         APIGatewayTestConfiguration gateway = GetAPIGatewayConfiguration();
+
+         return new EngItemService(gateway.ServiceUrl, gateway.Passport, gateway.EndpointResolver)
+         {
+            Tenant = GetTenant(),
+            SecurityContext = gateway.SecurityContext
+         };
+      }
+
+        public virtual EngItemService ServiceFactoryCreate(IPassportAuthentication _passport, string _role, string _organizationName, string _collabSpace)
         {
             return new EngItemService(GetServiceUrl(), _passport)
             {

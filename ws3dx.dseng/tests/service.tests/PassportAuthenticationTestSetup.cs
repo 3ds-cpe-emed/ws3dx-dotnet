@@ -21,11 +21,18 @@ using ws3dx.authentication.data;
 using ws3dx.authentication.data.impl.passport;
 using ws3dx.core.data.impl;
 using ws3dx.core.redirection;
+using ws3dx.core.service;
 
 namespace ws3dx.dseng.tests.service.tests
 {
     public class PassportAuthenticationTestSetup
     {
+        private const string DS3DXWS_API_GATEWAY_URL = "DS3DXWS_API_GATEWAY_URL";
+        private const string DS3DXWS_GATEWAY_AGENT_ID = "DS3DXWS_GATEWAY_AGENT_ID";
+        private const string DS3DXWS_GATEWAY_AGENT_SECRET = "DS3DXWS_GATEWAY_AGENT_SECRET";
+        private const string DS3DXWS_GATEWAY_API_KEY = "DS3DXWS_GATEWAY_API_KEY";
+        private const string DS3DXWS_GATEWAY_SECURITY_CONTEXT = "DS3DXWS_GATEWAY_SECURITY_CONTEXT";
+
         private const string DS3DXWS_AUTH_USERNAME = "DS3DXWS_AUTH_USERNAME";
         private const string DS3DXWS_AUTH_PASSWORD = "DS3DXWS_AUTH_PASSWORD";
         private const string DS3DXWS_AUTH_PASSPORT = "DS3DXWS_AUTH_PASSPORT";
@@ -39,10 +46,45 @@ namespace ws3dx.dseng.tests.service.tests
         private string m_serviceUrl = string.Empty;
         private string m_tenant = string.Empty;
         private string m_securityContext = string.Empty;
+        private string m_gatewayUrl = string.Empty;
+        private string m_gatewayAgentId = string.Empty;
+        private string m_gatewayAgentSecret = string.Empty;
+        private string m_gatewayApiKey = string.Empty;
+        private string m_gatewaySecurityContext = string.Empty;
 
         private UserInfo m_userInfo = null;
 
-        public async Task<IPassportAuthentication> Authenticate()
+        protected sealed class APIGatewayTestConfiguration
+        {
+            public string ServiceUrl { get; set; }
+            public string SecurityContext { get; set; }
+            public IPassportAuthentication Passport { get; set; }
+            public Func<string, string> EndpointResolver { get; set; }
+        }
+
+        protected APIGatewayTestConfiguration GetAPIGatewayConfiguration()
+        {
+            string[] settings = { m_gatewayUrl, m_gatewayAgentId, m_gatewayAgentSecret, m_gatewayApiKey, m_gatewaySecurityContext };
+            if (Array.TrueForAll(settings, string.IsNullOrWhiteSpace))
+            {
+                Assert.Ignore("Configure the API Gateway test environment variables to run this test.");
+            }
+
+            if (Array.Exists(settings, string.IsNullOrWhiteSpace))
+            {
+                throw new InvalidOperationException("Configure all API Gateway test environment variables: DS3DXWS_API_GATEWAY_URL, DS3DXWS_GATEWAY_AGENT_ID, DS3DXWS_GATEWAY_AGENT_SECRET, DS3DXWS_GATEWAY_API_KEY, and DS3DXWS_GATEWAY_SECURITY_CONTEXT.");
+            }
+
+            return new APIGatewayTestConfiguration
+            {
+                ServiceUrl = m_gatewayUrl,
+                SecurityContext = m_gatewaySecurityContext,
+                Passport = new APIGatewayAgentPassport(m_gatewayAgentId, m_gatewayAgentSecret, m_gatewayApiKey),
+                EndpointResolver = APIGatewayV1EndpointResolver.Resolve
+            };
+        }
+
+        public virtual async Task<IPassportAuthentication> Authenticate()
         {
             UserPassport passport = new UserPassport(m_passportUrl);
 
@@ -75,6 +117,12 @@ namespace ws3dx.dseng.tests.service.tests
             m_tenant = Environment.GetEnvironmentVariable(DS3DXWS_AUTH_TENANT, EnvironmentVariableTarget.User); // e.g. R1132100982379
 
             m_securityContext = Environment.GetEnvironmentVariable(DS3DXWS_SECURITY_CONTEXT, EnvironmentVariableTarget.User); // e.g. R1132100982379
+
+            m_gatewayUrl = Environment.GetEnvironmentVariable(DS3DXWS_API_GATEWAY_URL, EnvironmentVariableTarget.User);
+            m_gatewayAgentId = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_AGENT_ID, EnvironmentVariableTarget.User);
+            m_gatewayAgentSecret = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_AGENT_SECRET, EnvironmentVariableTarget.User);
+            m_gatewayApiKey = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_API_KEY, EnvironmentVariableTarget.User);
+            m_gatewaySecurityContext = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_SECURITY_CONTEXT, EnvironmentVariableTarget.User);
         }
 
         public string GetDefaultSecurityContext()
