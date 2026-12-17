@@ -32,6 +32,9 @@ namespace ws3dx.dseng.tests.service.tests
         private const string DS3DXWS_GATEWAY_AGENT_SECRET = "DS3DXWS_GATEWAY_AGENT_SECRET";
         private const string DS3DXWS_GATEWAY_API_KEY = "DS3DXWS_GATEWAY_API_KEY";
         private const string DS3DXWS_GATEWAY_SECURITY_CONTEXT = "DS3DXWS_GATEWAY_SECURITY_CONTEXT";
+        private const string DS3DXWS_CLM_TOKEN_SERVICE_URL = "DS3DXWS_CLM_TOKEN_SERVICE_URL";
+        private const string DS3DXWS_CLM_CLIENT_ID = "DS3DXWS_CLM_CLIENT_ID";
+        private const string DS3DXWS_CLM_CLIENT_SECRET = "DS3DXWS_CLM_CLIENT_SECRET";
 
         private const string DS3DXWS_AUTH_USERNAME = "DS3DXWS_AUTH_USERNAME";
         private const string DS3DXWS_AUTH_PASSWORD = "DS3DXWS_AUTH_PASSWORD";
@@ -51,6 +54,10 @@ namespace ws3dx.dseng.tests.service.tests
         private string m_gatewayAgentSecret = string.Empty;
         private string m_gatewayApiKey = string.Empty;
         private string m_gatewaySecurityContext = string.Empty;
+        private string m_clmTokenServiceUrl = string.Empty;
+        private string m_clmClientId = string.Empty;
+        private string m_clmClientSecret = string.Empty;
+        private CLMTokenProvider m_gatewayBearerTokenProvider;
 
         private UserInfo m_userInfo = null;
 
@@ -60,6 +67,33 @@ namespace ws3dx.dseng.tests.service.tests
             public string SecurityContext { get; set; }
             public IPassportAuthentication Passport { get; set; }
             public Func<string, string> EndpointResolver { get; set; }
+        }
+
+        protected APIGatewayTestConfiguration GetAPIGatewayBearerConfiguration()
+        {
+            string[] settings = { m_gatewayUrl, m_clmTokenServiceUrl, m_clmClientId, m_clmClientSecret, m_gatewayApiKey, m_gatewaySecurityContext };
+            if (Array.TrueForAll(settings, string.IsNullOrWhiteSpace))
+            {
+                Assert.Ignore("Configure the API Gateway bearer test environment variables to run this test.");
+            }
+
+            if (Array.Exists(settings, string.IsNullOrWhiteSpace))
+            {
+                throw new InvalidOperationException("Configure all API Gateway bearer test environment variables: DS3DXWS_API_GATEWAY_URL, DS3DXWS_CLM_TOKEN_SERVICE_URL, DS3DXWS_CLM_CLIENT_ID, DS3DXWS_CLM_CLIENT_SECRET, DS3DXWS_GATEWAY_API_KEY, and DS3DXWS_GATEWAY_SECURITY_CONTEXT.");
+            }
+
+            if (m_gatewayBearerTokenProvider == null)
+            {
+                m_gatewayBearerTokenProvider = new CLMTokenProvider(m_clmTokenServiceUrl, m_clmClientId, m_clmClientSecret, m_gatewayApiKey);
+            }
+
+            return new APIGatewayTestConfiguration
+            {
+                ServiceUrl = m_gatewayUrl,
+                SecurityContext = m_gatewaySecurityContext,
+                Passport = new APIGatewayBearerPassport(m_gatewayBearerTokenProvider),
+                EndpointResolver = APIGatewayV1EndpointResolver.Resolve
+            };
         }
 
         protected APIGatewayTestConfiguration GetAPIGatewayConfiguration()
@@ -123,6 +157,16 @@ namespace ws3dx.dseng.tests.service.tests
             m_gatewayAgentSecret = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_AGENT_SECRET, EnvironmentVariableTarget.User);
             m_gatewayApiKey = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_API_KEY, EnvironmentVariableTarget.User);
             m_gatewaySecurityContext = Environment.GetEnvironmentVariable(DS3DXWS_GATEWAY_SECURITY_CONTEXT, EnvironmentVariableTarget.User);
+            m_clmTokenServiceUrl = Environment.GetEnvironmentVariable(DS3DXWS_CLM_TOKEN_SERVICE_URL, EnvironmentVariableTarget.User);
+            m_clmClientId = Environment.GetEnvironmentVariable(DS3DXWS_CLM_CLIENT_ID, EnvironmentVariableTarget.User);
+            m_clmClientSecret = Environment.GetEnvironmentVariable(DS3DXWS_CLM_CLIENT_SECRET, EnvironmentVariableTarget.User);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            m_gatewayBearerTokenProvider?.Dispose();
+            m_gatewayBearerTokenProvider = null;
         }
 
         public string GetDefaultSecurityContext()

@@ -36,14 +36,13 @@ namespace ws3dx.authentication.data.impl.passport
 
          string authRaw = string.Format("{0}:{1}", m_agentId, m_agentSecret);
 
-         byte[] authBytes = Encoding.UTF8.GetBytes(authRaw);
          if (_useSafeUrlEncoding)
          {
-            m_authenticationValue = System.Convert.ToBase64String(authBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+             m_authenticationValue = Base64UrlEncoder.Encode(authRaw);
          }
          else
          {
-            m_authenticationValue = System.Convert.ToBase64String(authBytes);
+             m_authenticationValue = System.Convert.ToBase64String(Encoding.UTF8.GetBytes(authRaw));
          }
       }
 

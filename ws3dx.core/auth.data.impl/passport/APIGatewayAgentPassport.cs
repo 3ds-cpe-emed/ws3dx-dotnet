@@ -41,7 +41,7 @@ namespace ws3dx.authentication.data.impl.passport
       {
          // there is no need to refresh the token automatically for Agent authentication.          
          bool isAuthenticated = m_agentPassport.AuthenticateRequest(request, false);
-         request.Headers.Add("APIkey", m_apiKey);
+         APIGatewayHeaders.SetApiKey(request, m_apiKey);
          return isAuthenticated;
       }
 
