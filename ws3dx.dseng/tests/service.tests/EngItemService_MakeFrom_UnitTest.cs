@@ -28,12 +28,12 @@ namespace NUnitTestProject
 {
    public class EngItemService_MakeFrom_UnitTests : EngItemServiceTestsSetup
    {
-      [TestCase("", "")]
-      public async Task GetMakeFrom(string engItemId, string changeAuthoringContext)
+      [TestCase("EE504F02505528006AA3B03A000055E1")]
+      public async Task GetMakeFrom(string engItemId)
       {
          EngItemService engItemService = ServiceFactoryCreate(await Authenticate());
 
-         IEnumerable<IMakeFrom> ret = await engItemService.GetMakeFrom(engItemId, changeAuthoringContext);
+         IEnumerable<IMakeFrom> ret = await engItemService.GetMakeFrom(engItemId);
 
          Assert.IsNotNull(ret);
       }

@@ -13,7 +13,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 //------------------------------------------------------------------------------------------------------------------------------------
 // SDK Compatibility History
-// Updated for dseng 2026x FD04; includes cumulative updates since 2025x GA.
+// Updated for dseng 2027x GA; includes cumulative updates since 2025x GA.
 // Summary: adds newer Engineering Item operations.
 //------------------------------------------------------------------------------------------------------------------------------------
 

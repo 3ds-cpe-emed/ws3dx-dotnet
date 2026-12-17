@@ -13,6 +13,11 @@
 // BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 //------------------------------------------------------------------------------------------------------------------------------------
+// SDK Compatibility History
+// Updated for dseng 2027x GA; includes cumulative updates since 2025x GA.
+// Summary: Describes Make From connections for raw materials, formulated products, and physical products.
+//------------------------------------------------------------------------------------------------------------------------------------
+
 using ws3dx.dseng.data.impl;
 using ws3dx.serialization.attribute;
 using ws3dx.shared.data;
@@ -21,6 +26,10 @@ namespace ws3dx.dseng.data
    [ConcreteInterfaceImpConverter(typeof(MakeFrom))]
    public interface IMakeFrom
    {
+      /// <summary>
+      /// Gets the quantity details when they are returned for the associated resource. Physical Product connections do
+      /// not include quantity details.
+      /// </summary>
       public IQuantity Quantity { get; set; }
 
       ///----------------------------------------------------------------
@@ -32,6 +41,10 @@ namespace ws3dx.dseng.data
       ///----------------------------------------------------------------
       public string TreeOrder { get; set; }
 
+      /// <summary>
+      /// Gets the associated Raw Material, Formulated Product, or Physical Product resource. Inspect its type to
+      /// distinguish the resource kind.
+      /// </summary>
       public ITypedUriIdentifier Resource { get; set; }
 
       ///----------------------------------------------------------------
@@ -78,5 +91,25 @@ namespace ws3dx.dseng.data
       /// </summary>
       ///----------------------------------------------------------------
       public string ReferenceName { get; set; }
+
+      ///----------------------------------------------------------------
+      /// <summary>
+      ///		
+      /// Length measurement for a Raw Material with the Rectangular Area dimension. The value includes its unit of
+      /// measure, dimension, and value; for example, ANGSTROM, Rectangular_Area, and 20.0.
+      /// 
+      /// </summary>
+      ///----------------------------------------------------------------
+      public IQuantity Length { get; set; }
+
+      ///----------------------------------------------------------------
+      /// <summary>
+      /// 
+      /// Width measurement for a Raw Material with the Rectangular Area dimension. The value includes its unit of
+      /// measure, dimension, and value; for example, ANGSTROM, Rectangular_Area, and 20.0.
+      /// 
+      /// </summary>
+      ///----------------------------------------------------------------
+      public IQuantity Width { get; set; }
    }
 }
