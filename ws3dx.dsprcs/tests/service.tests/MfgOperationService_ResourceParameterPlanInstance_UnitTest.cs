@@ -41,7 +41,7 @@ namespace NUnitTestProject
         {
             MfgOperationService mfgOperationService = ServiceFactoryCreate(await Authenticate());
 
-            IResourceParamPlanInstanceMask ret = await mfgOperationService.GetResourceParameterPlanInstance(mfgOperationId, resourceParameterPlanInstanceId);
+            IResourceParamPlanInstanceMask ret = await mfgOperationService.GetResourceParameterPlanInstance<IResourceParamPlanInstanceMask>(mfgOperationId, resourceParameterPlanInstanceId);
 
             Assert.IsNotNull(ret);
         }
@@ -55,7 +55,7 @@ namespace NUnitTestProject
 
             try
             {
-                IEnumerable<IResourceParamPlanInstanceMask> ret = await mfgOperationService.AddResourceParameterPlanInstance(mfgOperationId, request);
+                IEnumerable<IResourceParamPlanInstanceMask> ret = await mfgOperationService.AddResourceParameterPlanInstance<IResourceParamPlanInstanceMask>(mfgOperationId, request);
 
                 Assert.IsNotNull(ret);
             }
