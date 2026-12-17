@@ -26,7 +26,11 @@ namespace ws3dx.dsprcs.service
     {
         private const string BASE_RESOURCE = "/resources/v1/modeler/dsprcs/";
 
-        public ItemSpecificationService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+        public ItemSpecificationService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
+        {
+        }
+
+        public ItemSpecificationService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
         {
         }
 

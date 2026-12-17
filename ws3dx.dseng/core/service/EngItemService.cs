@@ -1,5 +1,4 @@
-//------------------------------------------------------------------------------------------------------------------------------------
-// Copyright 2022 Dassault Systèmes - CPE EMED
+// Copyright 2022-2026 Dassault Systèmes - CPE EMED
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
 // files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify,
@@ -8,17 +7,25 @@
 //
 // The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 //
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
 // OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
 // BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 //------------------------------------------------------------------------------------------------------------------------------------
+// SDK Compatibility History
+// Updated for dseng 2026x FD04; includes cumulative updates since 2025x GA.
+// Summary: adds newer Engineering Item operations.
+//------------------------------------------------------------------------------------------------------------------------------------
+
+using Microsoft.VisualBasic;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using ws3dx.authentication.data;
 using ws3dx.core.service;
 using ws3dx.dseng.data;
+using ws3dx.dseng.data.impl;
 using ws3dx.shared.data;
 using ws3dx.shared.data.dscfg;
 using ws3dx.shared.data.primitive;
@@ -32,7 +39,11 @@ namespace ws3dx.dseng.core.service
    {
       private const string BASE_RESOURCE = "/resources/v1/modeler/dseng/";
 
-      public EngItemService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+      public EngItemService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
+      {
+      }
+
+      public EngItemService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
       {
       }
 
@@ -67,11 +78,49 @@ namespace ws3dx.dseng.core.service
          return "$searchStr";
       }
 
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a list of Engineering Item from indexed search
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/search
+      /// Gets a list of Engineering Items. By default, returns a total of up to 50 items, which can be increased up to 1000
+      /// items using the $top query parameter. Recommendation: Use the $searchStr query parameter with a minimum of two
+      /// characters for better performance. Beware, only the first 100000 results will be fetched, even with skip criteria.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="searchQuery">
+      /// A search text to find one or more items.
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
       public async Task<IList<T>> Search<T>(SearchQuery searchQuery)
       {
          return await SearchCollection<T>("member", searchQuery);
       }
 
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a list of Engineering Item from indexed search
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/search
+      /// Gets a list of Engineering Items. By default, returns a total of up to 50 items, which can be increased up to 1000
+      /// items using the $top query parameter. Recommendation: Use the $searchStr query parameter with a minimum of two
+      /// characters for better performance. Beware, only the first 100000 results will be fetched, even with skip criteria.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="searchQuery">
+      /// A search text to find one or more items.
+      /// </param>
+      /// <param name="_skip">
+      /// Represents the number of items to skip (to be used along with $top query parameter).
+      /// </param>
+      /// <param name="_top">
+      /// Represents the total number of items returned from the search, accepts a maximum value of 1000.
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
       public async Task<IList<T>> Search<T>(SearchQuery searchQuery, long _skip, long _top)
       {
          return await SearchCollection<T>("member", searchQuery, _skip, _top);
@@ -800,8 +849,9 @@ namespace ws3dx.dseng.core.service
 
       ///---------------------------------------------------------------------------------------------
       /// <summary>
-      /// Gets where used Parent Engineering Item using indexed queries. Only the first 1000 results will
-      /// be fetched with default response. no option to change the Mask.
+      /// Gets the where-used parent Engineering Items using indexed queries. The default response may return up to
+      /// 1000 results; the actual count can vary with the data and is not guaranteed to be 1000. Use a Locate overload
+      /// that accepts a next-page token to retrieve subsequent results. Custom masks are not supported.
       /// </summary>
       ///---------------------------------------------------------------------------------------------
       /// <remarks>
@@ -811,11 +861,75 @@ namespace ws3dx.dseng.core.service
       /// <param name="request">
       /// </param>
       ///---------------------------------------------------------------------------------------------
-      public async Task<IList<ILocatedEngInstances>> Locate(ILocateEngInstances request)
+      public async Task<IList<ILocatedEngInstancesPage>> Locate(ILocateEngInstances request)
       {
          string resourceURI = $"{GetBaseResource()}dseng:EngItem/locate";
 
-         return await PostCollectionFromResponseMemberProperty<ILocatedEngInstances, ILocateEngInstances>(resourceURI, request);
+         return await PostCollectionFromResponseMemberProperty<ILocatedEngInstancesPage, ILocateEngInstances>(resourceURI, request);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets where-used parent Engineering Items or the primary Engineering Item for an Alternate Engineering Item
+      /// using indexed queries.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// Gets where-used parent Engineering Items or the primary Engineering Item for an Alternate Engineering Item
+      /// using indexed queries. NavigateTo accepts dseng:EngItem or dseng:Alternate. The default response may return up
+      /// to 1000 results; the actual count can vary with the data and is not guaranteed to be 1000. Retrieve subsequent
+      /// results by passing the $nextPage query parameter.
+      /// Note: Customer attributes, masks and other fields are not supported for this service and only one referenced
+      /// object can be passed in the payload for each request. navigateTo can be passed with either dseng:EngItem OR
+      /// dseng:Alternate.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="request">
+      /// </param>
+      /// <param name="nextPage">
+      /// Token for retrieving the next page of results.
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<ILocatedEngInstancesPage> Locate(ILocateEngInstancesWithNavigation request, string nextPage = null)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/locate";
+
+         IDictionary<string, string> queryParams = new Dictionary<string, string>();
+         if (nextPage != null) { queryParams.Add("$nextPage", nextPage); }
+
+         return await PostIndividualFromResponseMemberProperty<ILocatedEngInstancesPage, ILocateEngInstancesWithNavigation>(resourceURI, request, queryParams: queryParams);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets where-used parent Engineering Items or the primary Engineering Item for an Alternate Engineering Item
+      /// using indexed queries.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// Gets where-used parent Engineering Items or the primary Engineering Item for an Alternate Engineering Item
+      /// using indexed queries. NavigateTo accepts dseng:EngItem or dseng:Alternate. The default response may return up
+      /// to 1000 results; the actual count can vary with the data and is not guaranteed to be 1000. Retrieve subsequent
+      /// results by passing the $nextPage query parameter.
+      /// Note: Customer attributes, masks and other fields are not supported for this service and only one referenced
+      /// object can be passed in the payload for each request. navigateTo can be passed with either dseng:EngItem OR
+      /// dseng:Alternate.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="request">
+      /// </param>
+      /// <param name="nextPage">
+      /// Token for retrieving the next page of results.
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<ILocatedAlternatesPage> LocateAlternates(ILocateAlternateReferences request, string nextPage = null)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/locate";
+
+         IDictionary<string, string> queryParams = new Dictionary<string, string>();
+         if (nextPage != null) { queryParams.Add("$nextPage", nextPage); }
+
+         return await PostIndividualFromResponseMemberProperty<ILocatedAlternatesPage, ILocateAlternateReferences>(resourceURI, request, queryParams: queryParams);
       }
 
       ///---------------------------------------------------------------------------------------------
@@ -842,7 +956,8 @@ namespace ws3dx.dseng.core.service
 
       ///---------------------------------------------------------------------------------------------
       /// <summary>
-      /// Create Engineering Item Alternates to an Engineering Item. Maximum of 30 Alternates can be created in one transaction.
+      /// Create Engineering Item Alternates to an Engineering Item. Maximum of 30 Alternates can be created in one
+      /// transaction.
       /// in one transaction.
       /// </summary>
       ///---------------------------------------------------------------------------------------------
@@ -961,6 +1076,39 @@ namespace ws3dx.dseng.core.service
 
       ///---------------------------------------------------------------------------------------------
       /// <summary>
+      /// Modifies Interchangebility(Alternate Reference) object attributes.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (PATCH) dseng:EngItem/{PID}/dseng:Alternate/{ID}
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="alternateId">
+      /// dseng:Alternate object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      /// <param name="changeAuthoringContext">
+      /// Work Under Change Action
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<T> UpdateAlternate<T>(string engItemId, string alternateId, IAlternatePatch request, string changeAuthoringContext = null)
+      {
+         GenericParameterConstraintUtils.CheckConstraints(typeof(T), [typeof(IAlternateMask), typeof(IAlternateDetailMask)]);
+
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:Alternate/{alternateId}";
+
+         IDictionary<string, string> headerParams = new Dictionary<string, string>();
+         if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
+
+         return await PatchIndividualFromResponseMemberProperty<T, IAlternatePatch>(resourceURI, request, headerParams: headerParams);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
       /// Delete a Engineering Item Alternates
       /// </summary>
       ///---------------------------------------------------------------------------------------------
@@ -1062,6 +1210,94 @@ namespace ws3dx.dseng.core.service
          if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
 
          return await PatchIndividualFromResponseMemberProperty<IEnterpriseItemNumberMask, IEnterpriseItemNumber>(resourceURI, request, headerParams: headerParams);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Add an Enterprise Reference using a part number formula.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dseng:EnterpriseReference
+      /// The formatted part number format is set to Formula and the formula input values are sent with the request.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="partNumberFormula">
+      /// Formula format and formula input values.
+      /// </param>
+      /// <param name="changeAuthoringContext">
+      /// Work Under Change Action
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IEnterpriseItemNumberMask> ApplyEnterpriseItemNumberFormula(string engItemId, IPartNumberFormula partNumberFormula, string changeAuthoringContext = null)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EnterpriseReference";
+
+         IDictionary<string, string> headerParams = new Dictionary<string, string>();
+         if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
+
+          IEnterpriseItemNumberFormula request = new EnterpriseItemNumberFormula { FormattedPartNumber = partNumberFormula };
+          return await PostIndividualFromResponseMemberProperty<IEnterpriseItemNumberMask, IEnterpriseItemNumberFormula>(resourceURI, request, headerParams: headerParams);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Add an Enterprise Reference using business logic to generate the part number.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dseng:EnterpriseReference
+      /// The formatted part number format is set to Business Logic. Formula input values are not included.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="partNumberBusinessLogic">
+      /// Business Logic format.
+      /// </param>
+      /// <param name="changeAuthoringContext">
+      /// Work Under Change Action
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IEnterpriseItemNumberMask> ApplyEnterpriseItemNumberBusinessLogic(string engItemId, string changeAuthoringContext = null)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EnterpriseReference";
+
+         IDictionary<string, string> headerParams = new Dictionary<string, string>();
+         if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
+
+          IEnterpriseItemNumberBusinessLogic request = new EnterpriseItemNumberBusinessLogic { FormattedPartNumber = new PartNumberBusinessLogic() };
+          return await PostIndividualFromResponseMemberProperty<IEnterpriseItemNumberMask, IEnterpriseItemNumberBusinessLogic>(resourceURI, request, headerParams: headerParams);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Delete Enterprise Reference
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (DELETE) dseng:EngItem/{ID}/dseng:EnterpriseReference
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="changeAuthoringContext">
+      /// Work Under Change Action
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IGenericResponse> DeleteEnterpriseItemNumber(string engItemId, string changeAuthoringContext = null)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EnterpriseReference";
+
+         IDictionary<string, string> headerParams = new Dictionary<string, string>();
+         if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
+
+         return await DeleteIndividual<IGenericResponse>(resourceURI, headerParams: headerParams);
       }
 
 
@@ -1209,6 +1445,147 @@ namespace ws3dx.dseng.core.service
          string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dslc:changeControl";
 
          return await DeleteIndividual<IGenericResponse>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a Change Control of an Engineering Instance
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/{PID}/dseng:EngInstance/{ID}/dslc:changeControl
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="instanceId">
+      /// dseng:EngInstance object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IChangeControlStatusMask> GetInstanceChangeControl(string engItemId, string instanceId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EngInstance/{instanceId}/dslc:changeControl";
+
+         return await GetIndividualFromResponseMemberProperty<IChangeControlStatusMask>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Activate the Change Control on Engineering Instance
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{PID}/dseng:EngInstance/{ID}/dslc:changeControl
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="instanceId">
+      /// dseng:EngInstance object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IGenericResponse> AttachInstanceChangeControl(string engItemId, string instanceId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EngInstance/{instanceId}/dslc:changeControl";
+
+         return await PostIndividual<IGenericResponse>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Deactivate the Change Control of an Engineering Instance.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (DELETE) dseng:EngItem/{PID}/dseng:EngInstance/{ID}/dslc:changeControl
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="instanceId">
+      /// dseng:EngInstance object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IGenericResponse> DetachInstanceChangeControl(string engItemId, string instanceId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EngInstance/{instanceId}/dslc:changeControl";
+
+         return await DeleteIndividual<IGenericResponse>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a Change Impact of an Engineering Item.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/{ID}/dslc:changeImpact
+      /// Gets a Change Impact of an Engineering Item. Possible values for the impactType are "Proposed", "Realized" and
+      /// "Resolution".
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IList<IChangeImpact>> GetChangeImpact(string engItemId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dslc:changeImpact";
+
+         return await GetCollectionFromResponseMemberProperty<IChangeImpact>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a Change Impact of an Engineering Instance
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/{PID}/dseng:EngInstance/{ID}/dslc:changeImpact
+      /// Gets a Change Impact of an Engineering Instance. Possible value for impactType is "Realized".
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="instanceId">
+      /// dseng:EngInstance object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IList<IChangeImpact>> GetInstanceChangeImpact(string engItemId, string instanceId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EngInstance/{instanceId}/dslc:changeImpact";
+
+         return await GetCollectionFromResponseMemberProperty<IChangeImpact>(resourceURI);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets a Change Impact of an Engineering Representation Instance
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/{PID}/dseng:EngRepInstance/{ID}/dslc:changeImpact
+      /// Gets a Change Impact of an Engineering Representation Instance. Possible value for impactType is "Realized".
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="instanceId">
+      /// dseng:EngRepInstance object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IList<IChangeImpact>> GetRepInstanceChangeImpact(string engItemId, string instanceId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:EngRepInstance/{instanceId}/dslc:changeImpact";
+
+         return await GetCollectionFromResponseMemberProperty<IChangeImpact>(resourceURI);
       }
 
       ///---------------------------------------------------------------------------------------------
@@ -1666,47 +2043,41 @@ namespace ws3dx.dseng.core.service
 
       ///---------------------------------------------------------------------------------------------
       /// <summary>
-      /// Gets Make From details of a Product
-      /// Lists all the make from items of the physical product. If a raw material is used as child in the
-      /// Make From, the Quantity details of the raw material will also be displayed.
+      /// Gets Make From details for an Engineering Item.
       /// </summary>
       ///---------------------------------------------------------------------------------------------
       /// <remarks>
       /// (GET) dseng:EngItem/{PID}/dseng:MakeFrom
+      /// Lists the Make From items associated with the Engineering Item. Raw Material and Formulated Product children
+      /// include quantity details. For Raw Materials with a Rectangular Area dimension, the response also includes
+      /// Length and Width. Physical Product children do not include quantity details.
       /// </remarks>
       ///---------------------------------------------------------------------------------------------
       /// <param name="engItemId">
-      /// The id product for which Make From connections need to be retrived.
-      /// </param>
-      /// <param name="changeAuthoringContext">
-      /// Work Under Change Action
+      /// Engineering Item object ID for which to retrieve Make From connections.
       /// </param>
       ///---------------------------------------------------------------------------------------------
-      public async Task<IEnumerable<IMakeFrom>> GetMakeFrom(string engItemId, string changeAuthoringContext = null)
+      public async Task<IEnumerable<IMakeFrom>> GetMakeFrom(string engItemId)
       {
          string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dseng:MakeFrom";
-
-         IDictionary<string, string> headerParams = new Dictionary<string, string>();
-         if (changeAuthoringContext != null) { headerParams.Add("DS-Change-Authoring-Context", changeAuthoringContext); }
-
-         return await GetCollectionFromResponseMemberProperty<IMakeFrom>(resourceURI, headerParams: headerParams);
+         return await GetCollectionFromResponseMemberProperty<IMakeFrom>(resourceURI);
       }
 
       ///---------------------------------------------------------------------------------------------
       /// <summary>
-      /// Creates the Make From connection for the specified raw material or child product with the given
-      /// physical product.
-      /// Creates the Make From connection for the specified raw material or child product with the given
-      /// physical product. Quantity details are required in case of adding the raw materials as a child
-      /// using the Make From connection.
+      /// Creates a Make From connection under an Engineering Item.
       /// </summary>
       ///---------------------------------------------------------------------------------------------
       /// <remarks>
       /// (POST) dseng:EngItem/{PID}/dseng:MakeFrom
+      /// Establishes a Make From relation between the Engineering Item and a Raw Material, Physical Product, or
+      /// Formulated Product. Length and Width are required for Raw Materials with a Rectangular Area dimension.
+      /// Quantity magnitude, unit, and value are required for Raw Materials and Formulated Products with dimensions
+      /// other than Rectangular Area. A Physical Product does not require a unit of measure for the quantity.
       /// </remarks>
       ///---------------------------------------------------------------------------------------------
       /// <param name="engItemId">
-      /// The id of a physical product for which the "Make From" connection must be created.
+      /// Engineering Item object ID for which the Make From connection must be created.
       /// </param>
       /// <param name="request">
       /// </param>
@@ -1757,15 +2128,17 @@ namespace ws3dx.dseng.core.service
       ///---------------------------------------------------------------------------------------------
       /// <summary>
       /// Update the existing details of Make From.
-      /// Update the Quantity or Reference name of raw material / product for the existing Make From connection.
       /// </summary>
       ///---------------------------------------------------------------------------------------------
       /// <remarks>
       /// (PATCH) dseng:EngItem/{PID}/dseng:MakeFrom/{makeFromId}
+      /// Update Quantity or Reference Name for Raw Materials or Formulated Products with a non-Rectangular Area
+      /// dimension. Update Length, Width, or Reference Name for Raw Materials with the Rectangular Area dimension.
+      /// For Physical Products, only Reference Name should be updated in the existing Make From relationship.
       /// </remarks>
       ///---------------------------------------------------------------------------------------------
       /// <param name="engItemId">
-      /// The id of physical product.
+      /// Engineering Item object ID.
       /// </param>
       /// <param name="makeFromId">
       /// The connection id.
@@ -1785,5 +2158,150 @@ namespace ws3dx.dseng.core.service
 
          return await PatchCollectionFromResponseMemberProperty<IMakeFrom, IUpdateMakeFromConnection>(resourceURI, request, headerParams: headerParams);
       }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Create metrics on given reference and cockpit.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dskpi:metric
+      /// Creates a maximum of 10 metrics, taking a Product Configuration into account if necessary. Note: minObjective
+      /// and maxObjective are optional while assigning Target. ProjectResource is mandatory for Non-Recurring Costs.
+      /// ProductConfigurationResource in payload is an optional field. BrowsingNodeResource field in payload is
+      /// mandatory for any operation on Browsing Node.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IKpiMetricsCreateResponse> CreateMetrics(string engItemId, IKpiMetricsRequest request)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dskpi:metric";
+
+         return await PostIndividual<IKpiMetricsCreateResponse, IKpiMetricsRequest>(resourceURI, request);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Update metrics on given reference and cockpit.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dskpi:metric/update
+      /// Updates a maximum of 10 metrics, taking a Product Configuration into account if necessary. Note:
+      /// ProjectResource is mandatory for Non-Recurring Costs. ProductConfigurationResource in payload is an optional
+      /// field. BrowsingNodeResource field in payload is mandatory for any operation on Browsing Node.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IKpiMetricsUpdateResponse> UpdateMetrics(string engItemId, IKpiMetricsRequest request)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dskpi:metric/update";
+
+         return await PostIndividual<IKpiMetricsUpdateResponse, IKpiMetricsRequest>(resourceURI, request);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Delete metrics on given reference and cockpit.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dskpi:metric/delete
+      /// Deletes a maximum of 10 metrics, taking a Product Configuration into account if necessary. Note:
+      /// ProjectResource is mandatory for Non-Recurring Costs. ProductConfigurationResource in payload is an optional
+      /// field. BrowsingNodeResource field in payload is mandatory for any operation on Browsing Node.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IKpiMetricsDeleteResponse> DeleteMetrics(string engItemId, IKpiMetricsRequest request)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dskpi:metric/delete";
+
+         return await PostIndividual<IKpiMetricsDeleteResponse, IKpiMetricsRequest>(resourceURI, request);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Gets associated unified material information.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (GET) dseng:EngItem/{ID}/dsspec:Material
+      /// Lists the details of the associated unified material, including its type and whether it is associated as a core
+      /// or covering material.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IList<IMaterialReference>> GetMaterials(string engItemId)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dsspec:Material";
+
+         return await GetCollectionFromResponseMemberProperty<IMaterialReference>(resourceURI,requiresCsrfToken: true);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Attaches a unified material to an Engineering Item as a core or covering material.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dsspec:Material/attach
+      /// Attaches a unified material using its identifier, type, source, relative path, and core/covering designation.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IList<IMaterialReference>> AttachMaterial(string engItemId, IMaterialReference request)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dsspec:Material/attach";
+
+         return await PostCollectionFromResponseMemberProperty<IMaterialReference, IMaterialReference>(resourceURI, request);
+      }
+
+      ///---------------------------------------------------------------------------------------------
+      /// <summary>
+      /// Detaches a unified material associated as core or covering material from the specified parent object.
+      /// </summary>
+      ///---------------------------------------------------------------------------------------------
+      /// <remarks>
+      /// (POST) dseng:EngItem/{ID}/dsspec:Material/detach
+      /// Detaches a unified material using its identifier, type, source, relative path, and core/covering designation.
+      /// </remarks>
+      ///---------------------------------------------------------------------------------------------
+      /// <param name="engItemId">
+      /// dseng:EngItem object ID
+      /// </param>
+      /// <param name="request">
+      /// </param>
+      ///---------------------------------------------------------------------------------------------
+      public async Task<IGenericResponse> DetachMaterial(string engItemId, IMaterialReference request)
+      {
+         string resourceURI = $"{GetBaseResource()}dseng:EngItem/{engItemId}/dsspec:Material/detach";
+
+         return await PostIndividual<IGenericResponse, IMaterialReference>(resourceURI, request);
+      }
+
    }
 }

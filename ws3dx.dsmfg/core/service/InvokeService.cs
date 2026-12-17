@@ -27,7 +27,11 @@ namespace ws3dx.dsmfg.service
     {
         private const string BASE_RESOURCE = "/resources/v1/modeler/dsmfg/";
 
-        public InvokeService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+        public InvokeService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
+        {
+        }
+
+        public InvokeService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
         {
         }
 

@@ -44,7 +44,7 @@ namespace ws3dx.core.service
 
         protected abstract IEnumerable<Type> SearchConstraintTypes();
 
-        protected SearchService(string _enoviaService, IPassportAuthentication passport) : base(_enoviaService, passport)
+        protected SearchService(string _enoviaService, IPassportAuthentication passport, Func<string, string> endpointResolver = null) : base(_enoviaService, passport, endpointResolver)
         {
         }
 

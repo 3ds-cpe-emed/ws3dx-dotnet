@@ -42,6 +42,7 @@ namespace ws3dx.core.service
 
       private readonly Uri m_enoviaHost = null;
       private readonly string m_enoviaService = null;
+      private readonly Func<string, string> m_endpointResolver;
 
       protected const string MASK_PARAM_NAME = "$mask";
       protected const string FIELDS_PARAM_NAME = "$fields";
@@ -66,9 +67,10 @@ namespace ws3dx.core.service
       //For cloud
       public string Tenant { get; set; }
 
-      protected EnoviaBaseService(string enoviaService, IPassportAuthentication _passport)
+      protected EnoviaBaseService(string enoviaService, IPassportAuthentication _passport, Func<string, string> endpointResolver = null)
       {
          m_authentication = _passport;
+         m_endpointResolver = endpointResolver;
 
          Uri enoviaUri = new Uri(enoviaService);
 
@@ -134,6 +136,11 @@ namespace ws3dx.core.service
 
       protected string GetEndpointURL(string _endpoint)
       {
+         if (m_endpointResolver != null)
+         {
+            _endpoint = m_endpointResolver(_endpoint);
+         }
+
          if (m_enoviaService.EndsWith("/") && _endpoint.StartsWith("/"))
          {
             _endpoint = _endpoint.Substring(1, _endpoint.Length - 1);
@@ -295,7 +302,7 @@ namespace ws3dx.core.service
       #endregion
 
       #region GET
-      private async Task<string> Get<T>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null)
+      private async Task<string> Get<T>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null, bool requiresCsrfToken = false)
       {
          if (_requestUri == null) throw new ArgumentNullException("_requestUri is missing");
 
@@ -321,7 +328,7 @@ namespace ws3dx.core.service
          }
 
          //Send the Request
-         HttpResponseMessage response = await GetAsync(_requestUri, requestQueryParams, _headers: headerParams);
+         HttpResponseMessage response = await GetAsync(_requestUri, requestQueryParams, _headers: headerParams, _requiresCsrfToken: requiresCsrfToken);
 
          //Handle the Response
          if (response.StatusCode != System.Net.HttpStatusCode.OK)
@@ -359,9 +366,9 @@ namespace ws3dx.core.service
          return returnSet[0];
       }
 
-      protected async Task<IList<T>> GetCollectionFromResponseMemberProperty<T>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null)
+      protected async Task<IList<T>> GetCollectionFromResponseMemberProperty<T>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null, bool requiresCsrfToken = false)
       {
-         return await GetCollectionFromResponseArrayProperty<T, ItemSet<T>>(_requestUri, queryParams, headerParams);
+         return await GetCollectionFromResponseArrayProperty<T, ItemSet<T>>(_requestUri, queryParams, headerParams, requiresCsrfToken);
       }
 
       protected async Task<IList<T>> GetCollectionFromResponseResultsProperty<T>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null)
@@ -374,9 +381,9 @@ namespace ws3dx.core.service
          return await GetCollectionFromResponseArrayProperty<T, DataSet<T>>(_requestUri, queryParams, headerParams);
       }
 
-      protected async Task<IList<T>> GetCollectionFromResponseArrayProperty<T, I>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null) where I : IItems<T>
+      protected async Task<IList<T>> GetCollectionFromResponseArrayProperty<T, I>(string _requestUri, IDictionary<string, string> queryParams = null, IDictionary<string, string> headerParams = null, bool requiresCsrfToken = false) where I : IItems<T>
       {
-         string responseContent = await Get<T>(_requestUri, queryParams, headerParams);
+         string responseContent = await Get<T>(_requestUri, queryParams, headerParams, requiresCsrfToken);
 
          return DeserializeItems<I, T>(responseContent);
       }

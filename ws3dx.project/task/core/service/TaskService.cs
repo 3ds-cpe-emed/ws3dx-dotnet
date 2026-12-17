@@ -26,7 +26,11 @@ namespace ws3dx.project.task.service
     {
         private const string BASE_RESOURCE = "/resources/v1/modeler";
 
-        public TaskService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+        public TaskService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
+        {
+        }
+
+        public TaskService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
         {
         }
 

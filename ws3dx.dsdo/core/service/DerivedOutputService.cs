@@ -29,7 +29,11 @@ namespace ws3dx.dsdo.service
     {
         private const string BASE_RESOURCE = "/resources/v1/modeler/dsdo/";
 
-        public DerivedOutputService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+        public DerivedOutputService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
+        {
+        }
+
+        public DerivedOutputService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
         {
         }
 

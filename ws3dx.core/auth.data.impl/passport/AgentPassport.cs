@@ -29,7 +29,7 @@ namespace ws3dx.authentication.data.impl.passport
 
       private string m_authenticationValue = string.Empty;
 
-      public AgentPassport(string _agentId, string _agentSecret)
+      public AgentPassport(string _agentId, string _agentSecret, bool _useSafeUrlEncoding=false)
       {
          m_agentId = _agentId;
          m_agentSecret = _agentSecret;
@@ -37,7 +37,14 @@ namespace ws3dx.authentication.data.impl.passport
          string authRaw = string.Format("{0}:{1}", m_agentId, m_agentSecret);
 
          byte[] authBytes = Encoding.UTF8.GetBytes(authRaw);
-         m_authenticationValue = System.Convert.ToBase64String(authBytes);
+         if (_useSafeUrlEncoding)
+         {
+            m_authenticationValue = System.Convert.ToBase64String(authBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+         }
+         else
+         {
+            m_authenticationValue = System.Convert.ToBase64String(authBytes);
+         }
       }
 
       public bool AuthenticateRequest(HttpRequestMessage request, bool refreshAutomatically = true)

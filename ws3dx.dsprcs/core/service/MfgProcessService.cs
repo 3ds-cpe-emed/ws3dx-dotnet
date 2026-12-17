@@ -30,8 +30,19 @@ namespace ws3dx.dsprcs.service
     {
         private const string BASE_RESOURCE = "/resources/v1/modeler/dsprcs/";
 
-        public MfgProcessService(string enoviaService, IPassportAuthentication passport) : base(enoviaService, passport)
+        public MfgProcessService(string enoviaService, IPassportAuthentication passport) : this(enoviaService, passport, null)
         {
+        }
+
+        public MfgProcessService(string enoviaService, IPassportAuthentication passport, System.Func<string, string> endpointResolver) : base(enoviaService, passport, endpointResolver)
+        {
+         //// Find a more dynamic way to register the relation between a "mask type" (e.g.IMfgProcessExpandMaskV1) and
+         //// its deserializer object / instance JsonElementCollectionDeserializer.Instance
+         //if (!MaskDeserializationHandler.IsDeserializerTypeRegistered(typeof(IMfgProcessExpandMaskV1)))
+         //{
+         //   MaskDeserializationHandler.RegisterDeserializer(typeof(IMfgProcessExpandMaskV1), JsonGenericCollectionDeserializer.Instance);
+         //}
+
          //// Find a more dynamic way to register the relation between a "mask type" (e.g.IMfgProcessExpandMaskV1) and
          //// its deserializer object / instance JsonElementCollectionDeserializer.Instance
          //if (!MaskDeserializationHandler.IsDeserializerTypeRegistered(typeof(IMfgProcessExpandMaskV1)))
